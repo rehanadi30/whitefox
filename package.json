@@ -1,0 +1,10 @@
+{
+  "name": "whitefox-books-api",
+  "version": "1.0.0",
+  "description": "Books REST API — FastAPI on AWS Lambda + DynamoDB",
+  "private": true,
+  "devDependencies": {
+    "serverless": "^3.38.0",
+    "serverless-python-requirements": "^6.1.0"
+  }
+}

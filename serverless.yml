@@ -1,0 +1,69 @@
+service: whitefox-books-api
+
+frameworkVersion: "3"
+
+provider:
+  name: aws
+  runtime: python3.11
+  stage: ${opt:stage, 'dev'}
+  region: ${opt:region, 'ap-southeast-2'}
+  environment:
+    DYNAMODB_TABLE: ${self:service}-books-${self:provider.stage}
+  iam:
+    role:
+      statements:
+        - Effect: Allow
+          Action:
+            - dynamodb:GetItem
+            - dynamodb:PutItem
+          Resource:
+            - arn:aws:dynamodb:${self:provider.region}:*:table/${self:provider.environment.DYNAMODB_TABLE}
+
+plugins:
+  - serverless-python-requirements
+
+custom:
+  pythonRequirements:
+    # Use Docker when deploying from non-Linux hosts (e.g. Windows/macOS) to
+    # ensure native extensions are compiled for the Lambda (Amazon Linux) target.
+    dockerizePip: non-linux
+    slim: true
+    strip: false
+
+functions:
+  api:
+    handler: handler.handler
+    description: Books REST API (FastAPI + Mangum)
+    memorySize: 256
+    timeout: 30
+    events:
+      - httpApi:
+          path: /{proxy+}
+          method: ANY
+      # Explicit root path — required for API Gateway HTTP API
+      - httpApi:
+          path: /
+          method: ANY
+
+resources:
+  Resources:
+    BooksTable:
+      Type: AWS::DynamoDB::Table
+      DeletionPolicy: Retain
+      Properties:
+        TableName: ${self:provider.environment.DYNAMODB_TABLE}
+        AttributeDefinitions:
+          - AttributeName: id
+            AttributeType: S
+        KeySchema:
+          - AttributeName: id
+            KeyType: HASH
+        BillingMode: PAY_PER_REQUEST
+        PointInTimeRecoverySpecification:
+          PointInTimeRecoveryEnabled: true
+
+  Outputs:
+    ApiUrl:
+      Description: Base URL of the deployed API Gateway endpoint
+      Value:
+        Fn::Sub: "https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com"
